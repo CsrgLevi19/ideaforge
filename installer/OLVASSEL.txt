@@ -1,0 +1,19 @@
+﻿IDEAFORGE – Windows
+===================
+
+Telepítés:
+  1. Csomagold ki ezt a zip fájlt (jobb klikk -> Összes kibontása).
+  2. A kibontott IdeaForge mappában indítsd el a Telepites.bat fájlt.
+  3. Kész: Start menü vagy Asztal -> IdeaForge.
+
+Ha a Windows figyelmeztet („A Windows megvédte a számítógépet”):
+  További információ -> Futtatás mindenképp.
+
+Ha korábban a 3D Műhely volt fent: a telepítő eltávolítja a régi programot és a
+parancsikonjait. A beállításaid (%APPDATA%\3D_Muhely) és a fő mappád (pl. a
+Google Drive-on) megmaradnak, nem kell semmit újra beállítani.
+
+Frissítés: ha új verzió jelenik meg a weboldalon, a program tetején egy sáv jelzi
+(„Új verzió érhető el – Frissítés most”).
+
+Leírás: https://leventecsorgo.art/ideaforge.html

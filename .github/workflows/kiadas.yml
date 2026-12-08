@@ -1,0 +1,135 @@
+# IdeaForge – automatikus kiadás.
+# Amikor a main ágon megváltozik a verziószám (muhely/__init__.py), a GitHub saját gépei elkészítik:
+#   - IdeaForge-Windows.zip     (Windowson, PyInstaller + Telepites.bat)
+#   - IdeaForge-Mac.dmg         (Intel Macen; Apple Siliconon Rosettával fut)
+#   - IdeaForge-kod.zip         (csak a kód – a program ezzel frissíti magát telepítés nélkül)
+#   - IdeaForge-frissites.json  (verzió + ellenőrzőkód – ezt nézi a program)
+#   - IdeaForge-forraskod.zip
+# és kiadásként (Release) közzéteszik. A Portfólió-feltöltő innen tölti le őket a weboldalra;
+# a programok csak ezután látják az új verziót.
+# Újraépítés: Actions fül → Kiadás → Run workflow.
+name: Kiadás
+
+on:
+  push:
+    branches: [main]
+    paths: ["muhely/__init__.py", ".github/workflows/kiadas.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kiadas
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Csomagok
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-build.txt
+      - name: Fordítás (PyInstaller)
+        run: python -m PyInstaller --noconfirm IdeaForge.spec
+      - name: Indítási próba
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $p = Start-Process -FilePath dist/IdeaForge/IdeaForge.exe -ArgumentList "--selftest" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "A lefordított program nem indult el (kód: $($p.ExitCode))" }
+          Write-Host "Indítási próba rendben"
+      - name: Csomagolás
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force kiadas | Out-Null
+          Copy-Item -Recurse dist/IdeaForge kiadas/IdeaForge
+          Copy-Item installer/Telepites.bat, installer/OLVASSEL.txt kiadas/IdeaForge/
+          Compress-Archive -Path kiadas/IdeaForge -DestinationPath kiadas/IdeaForge-Windows.zip -CompressionLevel Optimal
+          Get-Item kiadas/IdeaForge-Windows.zip | Format-List Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: kiadas/IdeaForge-Windows.zip
+
+  mac_intel:
+    runs-on: macos-15-intel
+    env:
+      PY_VER: "3.14.10"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python telepítése (python.org)
+        run: |
+          curl -fsSL -o py.pkg "https://www.python.org/ftp/python/${PY_VER}/python-${PY_VER}-macos11.pkg"
+          sudo installer -pkg py.pkg -target /
+          V="${PY_VER%.*}"
+          PY="/Library/Frameworks/Python.framework/Versions/$V/bin/python$V"
+          "$PY" --version
+          "$PY" -m venv .venv
+      - name: Csomagok
+        run: |
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements.txt -r requirements-build.txt
+      - name: Fordítás (PyInstaller)
+        run: .venv/bin/python -m PyInstaller --noconfirm IdeaForge.spec
+      - name: Indítási próba
+        run: |
+          QT_QPA_PLATFORM=offscreen "dist/IdeaForge.app/Contents/MacOS/IdeaForge" --selftest | tee proba.txt
+          grep -q IDEAFORGE-SELFTEST-OK proba.txt
+      - name: Aláírás (ad-hoc) és dmg
+        run: |
+          APP="dist/IdeaForge.app"
+          codesign --force --deep --sign - "$APP"
+          mkdir -p kiadas/dmg
+          ditto "$APP" "kiadas/dmg/IdeaForge.app"
+          ln -s /Applications "kiadas/dmg/Alkalmazások"
+          hdiutil create -volname "IdeaForge" -srcfolder kiadas/dmg -ov -format UDZO kiadas/IdeaForge-Mac.dmg
+          ls -l kiadas/IdeaForge-Mac.dmg
+      - name: Indítási próba a dmg-ből
+        run: |
+          hdiutil attach kiadas/IdeaForge-Mac.dmg -mountpoint /tmp/if -nobrowse
+          QT_QPA_PLATFORM=offscreen "/tmp/if/IdeaForge.app/Contents/MacOS/IdeaForge" --selftest | tee proba2.txt
+          hdiutil detach /tmp/if
+          grep -q IDEAFORGE-SELFTEST-OK proba2.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-intel
+          path: kiadas/IdeaForge-Mac.dmg
+
+  release:
+    needs: [windows, mac_intel]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: letoltott
+      - name: Fájlok összeválogatása
+        run: |
+          mkdir -p kiadas
+          cp letoltott/windows/IdeaForge-Windows.zip kiadas/
+          cp letoltott/mac-intel/IdeaForge-Mac.dmg kiadas/
+          ls -l kiadas
+      - name: Kódcsomag + frissítésleíró
+        run: python3 tools/frissites_csomag.py kiadas
+      - name: Forráskód-zip
+        run: git archive --format=zip --prefix=IdeaForge/ -o kiadas/IdeaForge-forraskod.zip HEAD
+      - name: Kiadás közzététele
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$(sed -n 's/^VERZIO = "\(.*\)"/\1/p' muhely/__init__.py)"
+          NOTES="IdeaForge ${TAG#v}"
+          [ -f KIADAS.md ] && NOTES="$(cat KIADAS.md)"
+          FILES="kiadas/IdeaForge-Windows.zip kiadas/IdeaForge-Mac.dmg kiadas/IdeaForge-kod.zip kiadas/IdeaForge-frissites.json kiadas/IdeaForge-forraskod.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+            gh release edit "$TAG" --title "IdeaForge ${TAG#v}" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" $FILES --title "IdeaForge ${TAG#v}" --notes "$NOTES" --latest
+          fi
