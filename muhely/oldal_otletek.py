@@ -827,6 +827,17 @@ class OtletekOldal(QWidget):
         self.kereso.setFixedWidth(340)
         self.kereso.textChanged.connect(self.szur)
         fej.addWidget(self.kereso)
+        # ötletcsomag: átvitel az On My Own Way-be és vissza (ha rossz helyre írtad)
+        atv = QPushButton("⇅  Export / Import")
+        atv.setMinimumHeight(40)
+        atv.setStyleSheet("QPushButton::menu-indicator { width: 0; image: none; }")
+        atv.setCursor(Qt.PointingHandCursor)
+        atv.setToolTip("Ötletek átvitele .otletek fájlban – pl. az On My Own Way-be és vissza")
+        m = QMenu(atv)
+        m.addAction(ikonok.ikon("kulso", SZOVEG2, 16), "Exportálás… (pl. az On My Own Way-be)", self._exportal)
+        m.addAction(ikonok.ikon("mappa_nyit", SZOVEG2, 16), "Importálás… (.otletek fájlból)", self._importal)
+        atv.setMenu(m)
+        fej.addWidget(atv)
         fo.addLayout(fej)
 
         self.gyors = GyorsOtlet(app)
@@ -957,6 +968,20 @@ class OtletekOldal(QWidget):
                            + (f"  ·  szűrve: #{self.aktiv_cimke} ({n})" if self.aktiv_cimke else ""))
         self.lista.setVisible(n > 0)
         self.ures.setVisible(n == 0)
+
+    def _exportal(self):
+        from .otlet_atvitel import exportal
+        if exportal(self, self.app.tarolo):
+            self.app.sajat_iras()
+            self.app.frissit_mind()
+
+    def _importal(self):
+        from .otlet_atvitel import importal
+        db = importal(self, self.app.tarolo)
+        if db:
+            self.app.sajat_iras()
+            self.app.frissit_mind()
+            uzen(self, "Importálás kész", f"{db} ötlet bekerült az Ötletek közé.")
 
     def _uj(self, cim, szoveg, cimkek, csat, borito=None, linkek=None):
         try:
