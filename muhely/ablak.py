@@ -39,9 +39,14 @@ class Ablak(QMainWindow):
         super().__init__()
         self.setWindowTitle("IdeaForge")
         import platform as _pl
-        if _pl.system() != "Darwin":      # Macen a Dock-ikon a .app-é marad (ne nőjön meg induláskor)
+        if _pl.system() != "Darwin":
             self.setWindowIcon(QIcon(str(ikonok.eroforras(
                 "assets/ikon.ico" if _pl.system() == "Windows" else "assets/ikon.png"))))
+        else:
+            # Macen a Dock-ikon a .app-é maradjon (helyes margóval). A régebbi indító (main.py)
+            # induláskor még beállítja a margó nélküli PNG-t – üres ikonnal visszaáll a .app-é.
+            from PySide6.QtWidgets import QApplication as _QA
+            _QA.setWindowIcon(QIcon())
         self.resize(1400, 880)
         self.setMinimumSize(1100, 680)
         self.beall = beallitasok.betolt()
