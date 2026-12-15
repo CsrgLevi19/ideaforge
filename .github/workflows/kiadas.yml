@@ -1,7 +1,7 @@
 # IdeaForge – automatikus kiadás.
 # Amikor a main ágon megváltozik a verziószám (muhely/__init__.py), a GitHub saját gépei elkészítik:
 #   - IdeaForge-Windows.zip     (Windowson, PyInstaller + Telepites.bat)
-#   - IdeaForge-Mac.dmg         (Intel Macen; Apple Siliconon Rosettával fut)
+#   - IdeaForge-Mac.dmg         (Apple Silicon Macen fordítva)
 #   - IdeaForge-kod.zip         (csak a kód – a program ezzel frissíti magát telepítés nélkül)
 #   - IdeaForge-frissites.json  (verzió + ellenőrzőkód – ezt nézi a program)
 #   - IdeaForge-forraskod.zip
@@ -58,7 +58,7 @@ jobs:
           path: kiadas/IdeaForge-Windows.zip
 
   mac_intel:
-    runs-on: macos-15-intel
+    runs-on: macos-15            # Apple Silicon (M1…); az Intel-es gépek (macos-15-intel) 2026 dec. óta nem vesznek fel munkát
     env:
       PY_VER: "3.14.10"
     steps:
