@@ -8,6 +8,9 @@
 - Importálásnál a `.otletek` fájlból választhatod ki, mi kerüljön be; a már meglévőket (azonos cím és szöveg) alapból nem pipálja be. Az eredeti dátum megmarad.
 - Ugyanez a fájl az On My Own Way-ben is betölthető, és onnan is ide.
 
+**Javítás**
+- Macen induláskor már nem nő meg az IdeaForge ikonja a Dockban.
+
 ## IdeaForge 0.6.0
 
 > Új név (IdeaForge), új ikon, frissítés a weboldalról

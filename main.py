@@ -100,8 +100,11 @@ def main():
         print("IDEAFORGE-SELFTEST-OK", flush=True)
         sys.exit(0)
 
-    app.setWindowIcon(QIcon(str(ikonok.eroforras(
-        "assets/ikon.ico" if platform.system() == "Windows" else "assets/ikon.png"))))
+    if platform.system() != "Darwin":
+        # Macen a Dock a .app saját (helyes margójú) ikonját használja; ha itt felülírnánk a
+        # margó nélküli PNG-vel, induláskor a Dockban nagyobbra „ugrana” az ikon.
+        app.setWindowIcon(QIcon(str(ikonok.eroforras(
+            "assets/ikon.ico" if platform.system() == "Windows" else "assets/ikon.png"))))
     stilus.alkalmaz(app, beallitasok.UT.parent)
     w = Ablak()
     w.show()
