@@ -58,6 +58,7 @@ jobs:
           path: kiadas/IdeaForge-Windows.zip
 
   mac_intel:
+    timeout-minutes: 40
     runs-on: macos-15            # Apple Silicon (M1…); az Intel-es gépek (macos-15-intel) 2026 dec. óta nem vesznek fel munkát
     env:
       PY_VER: "3.14.10"
@@ -103,6 +104,9 @@ jobs:
 
   release:
     needs: [windows, mac_intel]
+    # ha a Mac-es gép nem jut sorra (GitHub kapacitáshiány), a kiadás akkor is elkészül:
+    # a dmg az előző kiadásból jön (a Macen futó program a kódcsomaggal úgyis frissül)
+    if: ${{ always() && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -110,10 +114,17 @@ jobs:
         with:
           path: letoltott
       - name: Fájlok összeválogatása
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p kiadas
           cp letoltott/windows/IdeaForge-Windows.zip kiadas/
-          cp letoltott/mac-intel/IdeaForge-Mac.dmg kiadas/
+          if [ -f letoltott/mac-intel/IdeaForge-Mac.dmg ]; then
+            cp letoltott/mac-intel/IdeaForge-Mac.dmg kiadas/
+          else
+            echo "::warning::Nincs új Mac-build – az előző kiadás dmg-je kerül fel"
+            gh release download --repo "$GITHUB_REPOSITORY" --pattern IdeaForge-Mac.dmg --dir kiadas
+          fi
           ls -l kiadas
       - name: Kódcsomag + frissítésleíró
         run: python3 tools/frissites_csomag.py kiadas
